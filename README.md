@@ -4,7 +4,7 @@ A network that estimates metric depth from a single image. It is trained only on
 
 The target application is AR occlusion: drawing a virtual object so that real objects in front of it hide it. This needs accurate depth exactly at object outlines, where single-image networks tend to be blurry.
 
-**Status: work in progress.** The comparison of the upgrades below is still running.
+**Status: work in progress.**
 
 ## Approach
 
@@ -22,8 +22,33 @@ Results on 210 validation images from three KITTI drives not used for training:
 | | Wrong side near outlines | Mean relative error |
 |---|---|---|
 | First model: frozen DINO ViT-S/16, 640x192 | 40.6% | 0.144 |
+| Frozen DINOv2 ViT-S/14, 640x192 | 39.6% | 0.126 |
+| + fine-tune the last 4 encoder blocks | 40.6% | 0.123 |
+| + stereo hints | 37.9% | 0.122 |
+| + denser encoder features (stride 8) | **33.1%** | **0.104** |
+
+Each row adds one change to the row above, trained for 10 epochs with one random seed. Scores are from the last epoch. They change by one to three points between epochs, so small differences are not meaningful.
 
 On every fifth of these images, the stereo hints are wrong at 19.6% of outline points, counting only points where a match was found. They use both images, so they show roughly how much there is to learn.
+
+## A second camera only where needed
+
+`scripts/second_camera.py` gives part of each image classical stereo depth from a second camera and keeps the network's depth elsewhere. The parts are 16x16 tiles, chosen from the left image alone. "Depth steps" picks the tiles where the predicted depth changes most. Same 210 validation images, best network:
+
+| Share of tiles with stereo | 0% | 10% | 20% | 30% | 50% | 100% |
+|---|---|---|---|---|---|---|
+| Wrong side near outlines, depth steps | 33.1% | 29.3% | 26.6% | 25.2% | 24.2% | 23.7% |
+| Wrong side near outlines, random tiles | 33.1% | 32.2% | 31.2% | 30.3% | 28.4% | 23.7% |
+| Mean relative error, depth steps | 0.104 | 0.099 | 0.095 | 0.093 | 0.090 | 0.087 |
+| Mean relative error, random tiles | 0.104 | 0.102 | 0.101 | 0.099 | 0.096 | 0.087 |
+
+Choosing whole frames this way is no better than choosing frames at random.
+
+## Flight demo
+
+`demo/` shows the network on a drone video of a city. One view is the video with predicted depth and distances. The other is a simulation in which a grey car flies the drone's path, with lines to the buildings it measures.
+
+The path and the buildings come from structure from motion on the video. The network was trained on road scenes only. On this clip it ranks near and far correctly (rank correlation 0.78) and exaggerates the difference between them: the median error is 52% after matching the overall scale.
 
 ## Use
 
@@ -44,9 +69,25 @@ python scripts/compare.py data/kitti runs/compare
 python scripts/occlusion.py runs/compare/D_dense/weights.pt drive_0005 --tune 4 --stride 8
 ```
 
+```bash
+# Second camera test
+cp runs/compare/D_dense/weights.pt weights/demo.pt
+python scripts/second_camera.py data/kitti weights/demo.pt
+
+# Flight demo, then open http://localhost:8484
+mkdir -p runs/flight
+curl -o runs/flight/clip.mp4 https://assets.mixkit.co/videos/49832/49832-720.mp4
+python scripts/flight_path.py runs/flight/clip.mp4 runs/flight/path.npz
+python scripts/flight_scene.py runs/flight/clip.mp4 runs/flight/path.npz weights/demo.pt runs/flight
+python scripts/flight_export.py runs/flight demo/data --storey 0.281
+python scripts/serve.py 8484
+```
+
 ## Credits
 
 - C. Godard, O. Mac Aodha, G. Brostow. *Unsupervised Monocular Depth Estimation with Left-Right Consistency.* CVPR 2017.
 - J. Watson, M. Firman, G. Brostow, D. Turmukhambetov. *Self-Supervised Monocular Depth Hints.* ICCV 2019.
 - M. Oquab et al. *DINOv2: Learning Robust Visual Features without Supervision.* 2023. Weights under Apache 2.0.
 - A. Geiger, P. Lenz, C. Stiller, R. Urtasun. *Vision meets Robotics: The KITTI Dataset.* IJRR 2013. KITTI is licensed CC BY-NC-SA 3.0 for non-commercial use and is not included here.
+- Drone video: Mixkit, [Big buildings of a sunny city from above](https://mixkit.co/free-stock-video/big-buildings-of-a-sunny-city-from-above-49832/), Mixkit Stock Video Free License. It is not included here.
+- The page uses three.js (MIT).
