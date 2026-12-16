@@ -1,0 +1,9 @@
+data
+weights
+runs/
+.venv/
+__pycache__/
+*.pt
+*.pth
+.DS_Store
+kaggle.json
