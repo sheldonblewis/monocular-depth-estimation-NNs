@@ -1,8 +1,8 @@
 """One camera everywhere, a second camera only where the network is unsure.
 
-    python scripts/second_camera.py data/kitti weights/demo.pt
+    python scripts/second_camera.py data/kitti weights/demo.pt [val|test]
 
-For each way of choosing, the error on the validation drives when a share of the image tiles (or of the frames)
+For each way of choosing, the error when a share of the image tiles (or of the frames)
 gets classical stereo depth and the rest keeps the network's depth.
 """
 import json
@@ -18,7 +18,7 @@ from depth.dataset import StereoPairs
 from depth.edges import outline_points
 from depth.hints import hints
 from depth.losses import warp
-from depth.metrics import MAX_DEPTH, sample_map, valid_points
+from depth.metrics import MAX_DEPTH, drive_interval, sample_map, valid_points
 from depth.net import DemoNet, Dinov2Encoder
 from depth.train import DEVICE, load_images
 
@@ -45,11 +45,11 @@ def tiles(x):
     return F.avg_pool2d(torch.as_tensor(x, dtype=torch.float32)[:, None], TILE)[:, 0].numpy()
 
 
-if __name__ == "__main__":
-    data = StereoPairs(sys.argv[1], "val", size=(640, 192))
+def measure(data, weights):
+    """Both depth sources, the choosing signals per tile, and every LiDAR point's tile and error with either source."""
     left, right = load_images(data)
     net = DemoNet(Dinov2Encoder(tune=4, stride=8)).to(DEVICE)
-    net.load_state_dict(torch.load(sys.argv[2], map_location=DEVICE, weights_only=True), strict=False)
+    net.load_state_dict(torch.load(weights, map_location=DEVICE, weights_only=True), strict=False)
     found = signals(net, left)
     mono = found.pop("disparity")
     stereo = hints(left, right)[:, 0].float().numpy()
@@ -71,25 +71,30 @@ if __name__ == "__main__":
             two = np.where(stereo[i][y, x] > 0, stereo[i][y, x], one)
             depth = [np.minimum(p["focal"] * p["baseline"] / (np.maximum(d, 1e-6) * W), MAX_DEPTH) for d in (one, two)]
             wrong = [np.abs(d - z) / z if kind == "depth" else (d < plane) != (z < plane) for d in depth]
-            points.append((i, kind, y // TILE * (640 // TILE) + x // TILE, *wrong))
+            points.append((i, kind, y // TILE * (640 // TILE) + x // TILE, *wrong, x, y))
+    return left, mono, stereo, {k: tiles(v).reshape(len(data), -1) for k, v in found.items()}, points
 
+
+if __name__ == "__main__":
+    split = sys.argv[3] if len(sys.argv) > 3 else "val"
+    data = StereoPairs(sys.argv[1], split, size=(640, 192))
+    *_, scores, points = measure(data, sys.argv[2])
     n, cells = len(data), (192 // TILE) * (640 // TILE)
-    scores = {k: tiles(v).reshape(n, -1) for k, v in found.items()}
     order = lambda x: x.argsort(None).argsort().reshape(x.shape) / x.size
     scores["edges + left-right"] = order(scores["edges"]) + order(scores["left-right"])
     scores["random"] = np.random.default_rng(0).random((n, cells))
     best = np.zeros((n, cells))                       # what stereo would really gain, known only from LiDAR
-    for i, kind, cell, one, two in points:
+    for i, kind, cell, one, two, *_ in points:
         if kind == "depth":
             best[i] += np.bincount(cell, one - two, cells)
     scores["perfect"] = best
 
     def curve(chosen):
-        """Mean error over images, given which tiles of each image get stereo."""
+        """Error per image, given which tiles of each image get stereo."""
         out = {"depth": [], "outline": []}
-        for i, kind, cell, one, two in points:
+        for i, kind, cell, one, two, *_ in points:
             out[kind].append(np.where(chosen[i][cell], two, one).mean())
-        return np.mean(out["depth"]), np.mean(out["outline"])
+        return np.array(out["depth"]), np.array(out["outline"])
 
     result = {}
     for level in ("tiles", "frames"):
@@ -97,7 +102,15 @@ if __name__ == "__main__":
         for name, score in scores.items():
             rank = (score.argsort(1).argsort(1) / cells if level == "tiles" else
                     np.repeat(score.mean(1).argsort().argsort()[:, None] / n, cells, 1))
-            result[f"{level} {name}"] = [curve(rank >= 1 - s) for s in SHARES]
+            result[f"{level} {name}"] = [[e.mean() for e in curve(rank >= 1 - s)] for s in SHARES]
             print(f"{name:>38s}", *(f"{a:6.3f}/{b:.3f}" for a, b in result[f"{level} {name}"]))
+    grid, place = np.linspace(0, 1, 41), lambda x: x.argsort(1).argsort(1) / cells
+    result["fine"] = {"shares": grid.tolist(), **{k: [[e.mean() for e in curve(place(scores[k]) >= 1 - s)] for s in grid]
+                                                  for k in ("edges", "random")}}
+    print("\nedges minus random tiles, with a 95% interval over drives")
+    drives = {k: np.array([data.names[p[0]][:21] for p in points if p[1] == k]) for k in ("depth", "outline")}
+    for s in (0.1, 0.2, 0.3, 0.5):
+        a, b = (dict(zip(drives, curve(place(scores[k]) >= 1 - s))) for k in ("edges", "random"))
+        print(f"{s:>5.0%}", *(f"{k} {m:+.4f} ({lo:+.4f}, {hi:+.4f})" for k in drives for m, lo, hi in [drive_interval(a[k], b[k], drives[k])]))
     Path("runs").mkdir(exist_ok=True)
-    Path("runs/second_camera.json").write_text(json.dumps({"shares": SHARES, **result}, default=float))
+    Path(f"runs/second_camera_{split}.json").write_text(json.dumps({"shares": SHARES, **result}, default=float))

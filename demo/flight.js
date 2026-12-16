@@ -3,6 +3,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { Line2 } from "three/addons/lines/Line2.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+import { scaleBar } from "./ramp.js";
 import { roadster } from "./roadster.js";
 
 const COLOURS = ["#5fb3f0", "#f2a54a", "#62c98d", "#e887b4", "#d9cf57", "#a99af0", "#57cbc5", "#f08468", "#b8c4cf", "#8fd05a"];
@@ -245,14 +246,7 @@ function draw() {
   $("clock").textContent = `${(frame / flight.rate).toFixed(1)} s`;
 }
 
-{ // The colour scale, from the same fit as the shader.
-  const c = [[-.0021, -.0007, -.0054], [.2516, .6775, 2.494], [8.3537, -3.5777, .3145], [-27.6687, 14.2647, -13.6492], [52.1761, -27.9436, 12.9442], [-50.7685, 29.0466, 4.2342], [18.6557, -11.4898, -5.602]];
-  for (let i = 0; i < 160; i++) {
-    const s = 1 - i / 159;
-    ramp.fillStyle = `rgb(${[0, 1, 2].map((j) => 255 * Math.min(1, Math.max(0, c.reduceRight((v, r) => v * s + r[j], 0))))})`;
-    ramp.fillRect(i, 0, 1, 10);
-  }
-}
+ramp.drawImage(scaleBar(160), 0, 0, 160, 10);
 window.demo = { video, camera, orbit, car, flight };
 draw();
 if (!matchMedia("(prefers-reduced-motion: reduce)").matches) video.play().catch(label);

@@ -33,16 +33,18 @@ On every fifth of these images, the stereo hints are wrong at 19.6% of outline p
 
 ## A second camera only where needed
 
-`scripts/second_camera.py` gives part of each image classical stereo depth from a second camera and keeps the network's depth elsewhere. The parts are 16x16 tiles, chosen from the left image alone. "Depth steps" picks the tiles where the predicted depth changes most. Same 210 validation images, best network:
+`scripts/second_camera.py` gives part of each image classical stereo depth from a second camera and keeps the network's depth elsewhere. The parts are 16x16 tiles, chosen from the left image alone. "Depth steps" picks the tiles where the predicted depth changes most. It was chosen on the validation images. Results on 697 test images from 28 drives not used for training, best network:
 
 | Share of tiles with stereo | 0% | 10% | 20% | 30% | 50% | 100% |
 |---|---|---|---|---|---|---|
-| Wrong side near outlines, depth steps | 33.1% | 29.3% | 26.6% | 25.2% | 24.2% | 23.7% |
-| Wrong side near outlines, random tiles | 33.1% | 32.2% | 31.2% | 30.3% | 28.4% | 23.7% |
-| Mean relative error, depth steps | 0.104 | 0.099 | 0.095 | 0.093 | 0.090 | 0.087 |
-| Mean relative error, random tiles | 0.104 | 0.102 | 0.101 | 0.099 | 0.096 | 0.087 |
+| Wrong side near outlines, depth steps | 34.1% | 30.8% | 28.5% | 27.0% | 25.7% | 24.7% |
+| Wrong side near outlines, random tiles | 34.1% | 33.1% | 32.1% | 31.3% | 29.3% | 24.7% |
+| Mean relative error, depth steps | 0.098 | 0.096 | 0.094 | 0.092 | 0.090 | 0.087 |
+| Mean relative error, random tiles | 0.098 | 0.097 | 0.096 | 0.095 | 0.093 | 0.087 |
 
-Choosing whole frames this way is no better than choosing frames at random.
+At 30% of tiles, depth steps is 4.3 points better than random near outlines (95% interval over drives 3.8 to 4.8). Choosing whole frames this way is no better than choosing frames at random.
+
+`demo/second.html` shows this on three validation drives, with a slider for the share of tiles.
 
 ## Flight demo
 
@@ -72,7 +74,11 @@ python scripts/occlusion.py runs/compare/D_dense/weights.pt drive_0005 --tune 4 
 ```bash
 # Second camera test
 cp runs/compare/D_dense/weights.pt weights/demo.pt
-python scripts/second_camera.py data/kitti weights/demo.pt
+python scripts/second_camera.py data/kitti weights/demo.pt test
+
+# Its page, then open http://localhost:8484/second.html
+python scripts/second_camera_export.py data/kitti weights/demo.pt demo/data/second
+python scripts/serve.py 8484
 
 # Flight demo, then open http://localhost:8484
 mkdir -p runs/flight
