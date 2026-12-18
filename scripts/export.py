@@ -2,7 +2,7 @@
 
     python scripts/export.py [WEIGHTS] [OUT]
 
-Input: one RGB image, 1 x 3 x 192 x 320, values 0 to 1. Output: depth in metres, 192 x 320,
+Input: one RGB image, 1 x 3 x 160 x 288, values 0 to 1. Output: depth in metres, 160 x 288,
 negative where the left and right predictions disagree by more than 15%.
 """
 import sys
@@ -17,8 +17,8 @@ sys.path.insert(0, str(ROOT))
 from depth.losses import warp
 from depth.net import DemoNet, Dinov2Encoder
 
-SCALE = 0.590                                                  # corrects the depth for the smaller picture the page sends
-FOCAL, BASELINE, SIZE = 0.58, 0.532, (192, 320)                # the training cameras: focal length / width, metres apart
+SCALE = 0.548                                                  # corrects the depth for the smaller picture the page sends
+FOCAL, BASELINE, SIZE = 0.58, 0.532, (160, 288)                # the training cameras: focal length / width, metres apart
 
 
 class Depth(torch.nn.Module):
