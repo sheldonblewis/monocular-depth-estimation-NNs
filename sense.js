@@ -4,7 +4,7 @@ import { get } from "./get.js";
 // The car's front camera: what the network sees, and the simulator's exact depth for checking it.
 export const SERVED = ["localhost", "127.0.0.1"].includes(location.hostname) && !location.search.includes("browser");      // scripts/serve.py is faster
 // The network in the browser shares the graphics card with the drawing, so it gets a smaller picture.
-export const EYE = { ...(SERVED ? { width: 512, height: 288 } : { width: 320, height: 192 }), focal: 0.58 };     // focal length as a share of the width, as in the training data
+export const EYE = { ...(SERVED ? { width: 512, height: 288 } : { width: 288, height: 160 }), focal: 0.58 };     // focal length as a share of the width, as in the training data
 
 const pass = (fragment, uniforms) => new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
   uniforms, depthTest: false, depthWrite: false, vertexShader: "varying vec2 p; void main() { p = uv; gl_Position = vec4(position.xy, 0., 1.); }",
