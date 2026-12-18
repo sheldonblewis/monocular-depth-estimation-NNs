@@ -14,11 +14,12 @@ if (gate && (await fetch(gate, { method: "POST" }).then((r) => r.status, () => 0
 }
 warm();
 const renderer = new THREE.WebGLRenderer({ canvas: $("gl"), antialias: true, powerPreference: "high-performance" });
-const city = await loadCity(renderer).catch((e) => { state.textContent = "The city did not load. Reload the page."; throw e; }), eye = new Eye(renderer, city.scene), exact = !(await canRun());
+const city = await loadCity(renderer).catch((e) => { state.textContent = "The city did not load. Reload the page."; throw e; }), eye = new Eye(renderer, city.scene);
+let exact = !(await canRun());
 const blocked = (x, y, z) => city.solid(x, y, z, 2.2) || y > 420 || x < city.low[0] + 30 || x > city.high[0] - 30 || -z < city.low[1] + 30 || -z > city.high[1] - 30;
 
 // The flight is recorded every tick. The bar moves through it.
-let log = [], frames = [], now = 0, live = true, playing = !SERVED, version = 0, waiting = false, failed = "";
+let log = [], frames = [], now = 0, live = true, playing = !SERVED, version = 0, waiting = false;
 // The flight starts high over the harbour, facing the city and the CN Tower. On the local server it starts paused and low, among the trees short of the Pier 6 building.
 const [px, pz] = [city.pier[0], -city.pier[1]], away = Math.hypot(city.tower[0] - px, -city.tower[1] - pz), [BACK, ASIDE, HIGH] = SERVED ? [120, 40, 4] : [450, 0, 150];
 const [dx, dz] = [(city.tower[0] - px) / away, (-city.tower[1] - pz) / away];
@@ -71,25 +72,39 @@ async function look() {
       frames.push({ fine: codes, position, turned, time, shown: now });
       if (frames.length === 1) log[0].frame = 0;
     }
-    failed = "";
-  } catch { failed = "The network did not start."; }
+  } catch { exact = true; }
   waiting = false;
 }
 
+const toggle = () => { playing = !playing; if (playing && !live && now >= log.length * TICK - 0.05) resume(); };
 const BOUND = { w: "down", s: "up", a: "left", d: "right", arrowleft: "left", arrowright: "right", arrowup: "up", arrowdown: "down" };
 addEventListener("keydown", (e) => {
   const k = BOUND[e.key.toLowerCase()];
-  if (e.key === " ") { e.preventDefault(); if (!e.repeat) playing = !playing; if (playing && !live && now >= log.length * TICK - 0.05) resume(); }
+  if (e.key === " ") { e.preventDefault(); if (!e.repeat) toggle(); }
   if (!k || e.metaKey || e.ctrlKey) return;
   e.preventDefault(), resume(), playing = true, keys.add(k);
 });
 addEventListener("keyup", (e) => keys.delete(BOUND[e.key.toLowerCase()]));
 addEventListener("blur", () => keys.clear());
+
+// A finger steers by how far it has moved from where it landed. A tap pauses.
+const stick = { turn: 0, climb: 0 }, REACH = 70;
+let finger = null;
+$("gl").addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" && !finger) finger = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }; });
+addEventListener("pointermove", (e) => {
+  if (e.pointerId !== finger?.id) return;
+  const x = e.clientX - finger.x, y = e.clientY - finger.y;
+  if (!finger.moved && Math.hypot(x, y) < 10) return;
+  if (!finger.moved) finger.moved = true, resume(), playing = true;
+  stick.turn = Math.max(-1, Math.min(1, x / REACH)), stick.climb = Math.max(-1, Math.min(1, -y / REACH));
+});
+const lift = (e) => { if (e.pointerId !== finger?.id) return; if (!finger.moved) toggle(); finger = null, stick.turn = stick.climb = 0; };
+addEventListener("pointerup", lift), addEventListener("pointercancel", lift);
 seek.addEventListener("input", () => { live = playing = false, keys.clear(), now = +seek.value * (log.length - 1) * TICK; });
 
 function tick() {
   const on = (k) => (keys.has(k) ? 1 : 0);
-  want.turn = on("right") - on("left"), want.climb = on("up") - on("down");
+  want.turn = on("right") - on("left") + stick.turn, want.climb = on("up") - on("down") + stick.climb;
   advance(body, want, TICK, blocked), now += TICK, remember();
 }
 
@@ -115,7 +130,7 @@ function draw(stamp) {
   const passed = Math.min(0.1, Math.max(0, stamp - before) / 1000), end = () => (log.length - 1) * TICK;
   before = stamp;
   if (live && playing) {
-    if (frames.length || failed) for (spare += passed; spare >= TICK; spare -= TICK) tick();
+    if (frames.length) for (spare += passed; spare >= TICK; spare -= TICK) tick();
     look();
   } else if (live) look();
   else if (playing) { now = Math.min(end(), now + passed); if (now >= end()) playing = false; }
@@ -128,7 +143,7 @@ function draw(stamp) {
 
   if (live) seek.value = 1; else if (document.activeElement !== seek || playing) seek.value = now / Math.max(TICK, end());
   seek.style.setProperty("--at", seek.value);
-  const text = failed || (!frames.length ? "Loading the network" : !playing ? "Paused" : exact ? "This browser has no WebGPU. The depth shown is exact, not the network's." : "");
+  const text = !frames.length ? "Loading the network" : !playing ? "Paused" : exact ? "The network does not run in this browser. The depth shown is exact, not the network's." : "";
   if (state.textContent !== text) state.textContent = text;
 }
 window.demo = { get body() { return body; }, get log() { return log; }, get frames() { return frames; }, want, keys, city, renderer, at, view, ranges, get now() { return now; } };

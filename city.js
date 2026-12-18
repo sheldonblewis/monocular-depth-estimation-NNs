@@ -260,7 +260,8 @@ export async function loadCity(renderer, base = "data/city/") {
   const sun = new THREE.DirectionalLight("#fff1dc", 2.6);
   sun.position.copy(SUN).multiplyScalar(1800), sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -1500, right: 1500, top: 1500, bottom: -1500, near: 200, far: 3600 });
-  sun.shadow.mapSize.set(8192, 8192), sun.shadow.bias = -0.0006, sun.shadow.normalBias = 0.8;
+  const fine = Math.min(renderer.capabilities.maxTextureSize, matchMedia("(pointer: coarse)").matches ? 4096 : 8192);      // phones have less memory
+  sun.shadow.mapSize.set(fine, fine), sun.shadow.bias = -0.0006, sun.shadow.normalBias = 0.8;
   scene.add(sun);
   const wide = high[0] - low[0], deep = high[1] - low[1], middle = [(low[0] + high[0]) / 2, -(low[1] + high[1]) / 2];
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(wide, deep).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: "#d6d6d6", map: photo }));
