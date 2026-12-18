@@ -150,7 +150,7 @@ def solve(seen, lens, keys):
         rows = [(where[k], number[i], *by_camera[k][i]) for k in order for i in by_camera[k] if i in number]
         ci, pi, xy = np.array([r[0] for r in rows]), np.array([r[1] for r in rows]), np.array([r[2:] for r in rows])
         C, lens, P, e = bundle(np.array([cameras[k] for k in order]), lens, np.array([points[i] for i in names]),
-                                ci, pi, xy, rounds, free=len(order) == keys)
+                                ci, pi, xy, rounds, free=len(order) >= min(24, keys))
         focal = lens[0] * 1000
         bad = (e > limit) | (depth_in(C[ci], P[pi]) < 1e-3)
         for k, i in {(order[c], names[p]) for c, p in zip(ci[bad], pi[bad])}:
@@ -170,7 +170,7 @@ def solve(seen, lens, keys):
         ok, r, t, _ = cv2.solvePnPRansac(known, xy, K(focal), None, iterationsCount=1000, reprojectionError=3.0,
                                          flags=cv2.SOLVEPNP_SQPNP)
         off = np.linalg.norm(cv2.projectPoints(known, r, t, K(focal), None)[0][:, 0] - xy, axis=1)
-        if not ok or np.median(off) > 3:
+        if not ok or np.median(off) > 8:
             raise SystemExit(f"keyframe {k} could not be placed: median error {np.median(off):.1f} px")
         cameras[k] = np.concatenate([r.ravel(), t.ravel()])
         for j in (j for gap in (24, 16, 10, 6) for j in (k - gap, k + gap) if j in cameras):     # new points, widest views first

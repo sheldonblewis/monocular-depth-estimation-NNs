@@ -44,13 +44,21 @@ On every fifth of these images, the stereo hints are wrong at 19.6% of outline p
 
 At 30% of tiles, depth steps is 4.3 points better than random near outlines (95% interval over drives 3.8 to 4.8). Choosing whole frames this way is no better than choosing frames at random.
 
-`demo/second.html` shows this on three validation drives, with a slider for the share of tiles.
+## Toronto
 
-## Flight demo
+`demo/index.html` is a flight through a model of central Toronto, built from the City's building outlines, heights and aerial photo. The arrow keys turn, climb and dive. The view is coloured by the depth the network predicts from that view alone, with the distance to the nearest surfaces marked. A corner view shows the car from the side. The bar at the bottom moves back through the flight.
 
-`demo/` shows the network on a drone video of a city. One view is the video with predicted depth and distances. The other is a simulation in which a grey car flies the drone's path, with lines to the buildings it measures.
+The network runs in `scripts/serve.py` on the same machine, on 512x288 pictures of the view. For this page the KITTI network was fine-tuned for 2,400 steps on 1,577 stereo pairs rendered from the model at 640x352, since its buildings do not look like real ones. Within 6 m of a wall the page shows the model's own distance, because the network cannot judge a blank wall that fills the view.
 
-The path and the buildings come from structure from motion on the video. The network was trained on road scenes only. On this clip it ranks near and far correctly (rank correlation 0.78) and exaggerates the difference between them: the median error is 52% after matching the overall scale.
+## Video
+
+`demo/video.html` shows the network on 30 seconds of real drone video of San Francisco. It opens on the Golden Gate Bridge from the Marin headland, then flies down Market Street to the Ferry Building. The video fills the screen, coloured by predicted depth. A corner view shows a car flying the drone's path through a model of the same place.
+
+The network is the one trained on KITTI road scenes, with no further training. Sky is detected in each frame and set to the far end of the scale.
+
+The drone's path on Market Street comes from structure from motion. Its walls are matched to the city's building outlines, which gives the path's place and scale in metres. The walls lie 1.5 m from the outlines on average. Against the 96,000 points of that reconstruction, the network orders near and far with rank correlation 0.91, and reads 0.53 of the true distance at every range. The page multiplies its distances by 1.87, the one number that corrects this. The median error is then 23%.
+
+The path at the bridge is solved from the bridge's published dimensions, and the headland's shape from that path. The headland comes out 137 to 146 m high. Here the network orders the hill, the near tower and the far tower correctly, but its distances are 5 to 12 times too short, so the page shows colour without distances for this part.
 
 ## Use
 
@@ -76,16 +84,21 @@ python scripts/occlusion.py runs/compare/D_dense/weights.pt drive_0005 --tune 4 
 cp runs/compare/D_dense/weights.pt weights/demo.pt
 python scripts/second_camera.py data/kitti weights/demo.pt test
 
-# Its page, then open http://localhost:8484/second.html
-python scripts/second_camera_export.py data/kitti weights/demo.pt demo/data/second
+# Toronto, then open http://localhost:8484
+python scripts/toronto.py runs/toronto demo/data/city
 python scripts/serve.py 8484
+# With EYE in demo/sense.js set to 640x352, open collect.html?split=train&count=1600, then collect.html?split=test&count=80. Then fine-tune
+python scripts/adapt.py runs/toronto weights/demo.pt weights/toronto.pt
 
-# Flight demo, then open http://localhost:8484
-mkdir -p runs/flight
-curl -o runs/flight/clip.mp4 https://assets.mixkit.co/videos/49832/49832-720.mp4
-python scripts/flight_path.py runs/flight/clip.mp4 runs/flight/path.npz
-python scripts/flight_scene.py runs/flight/clip.mp4 runs/flight/path.npz weights/demo.pt runs/flight
-python scripts/flight_export.py runs/flight demo/data --storey 0.281
+# Video, then open http://localhost:8484/video.html
+# runs/gate/source.mp4 is the Pexels clip at 2560x1440. runs/street/source.webm is the Commons video at 1080p.
+(cd scripts && python video_cut.py ../runs/gate/source.mp4 ../runs/street/source.webm ../runs)
+python scripts/bridge_path.py runs/gate/source.mp4 runs/gate/path.npz
+python scripts/flight_path.py runs/street/clip.mp4 runs/street/path.npz 0.4258 0.008
+python scripts/video_depth.py runs/gate/source.mp4 weights/demo.pt runs/gate
+python scripts/video_depth.py runs/street/clip.mp4 weights/demo.pt runs/street
+python scripts/flight_pack.py runs/gate runs/street demo/data/sf
+swift scripts/video_join.swift runs/joined.mp4 demo/data/sf/clip.mp4 180
 python scripts/serve.py 8484
 ```
 
@@ -95,5 +108,8 @@ python scripts/serve.py 8484
 - J. Watson, M. Firman, G. Brostow, D. Turmukhambetov. *Self-Supervised Monocular Depth Hints.* ICCV 2019.
 - M. Oquab et al. *DINOv2: Learning Robust Visual Features without Supervision.* 2023. Weights under Apache 2.0.
 - A. Geiger, P. Lenz, C. Stiller, R. Urtasun. *Vision meets Robotics: The KITTI Dataset.* IJRR 2013. KITTI is licensed CC BY-NC-SA 3.0 for non-commercial use and is not included here.
-- Drone video: Mixkit, [Big buildings of a sunny city from above](https://mixkit.co/free-stock-video/big-buildings-of-a-sunny-city-from-above-49832/), Mixkit Stock Video Free License. It is not included here.
-- The page uses three.js (MIT).
+- Bridge video: [Mikhail Nilov](https://www.pexels.com/video/drone-footage-of-the-golden-gate-bridge-8320073/), Pexels licence. It is not included here.
+- Street video: [the Dronalist](https://commons.wikimedia.org/wiki/File:FPV_drone_video_of_Downtown,_San_Francisco,_USA.webm), CC BY 3.0, cut and recoloured. It is not included here.
+- San Francisco building outlines and heights: City and County of San Francisco, public domain.
+- Toronto building outlines, heights and aerial photo: City of Toronto. Contains information licensed under the Open Government Licence – Toronto.
+- The pages use three.js (MIT).

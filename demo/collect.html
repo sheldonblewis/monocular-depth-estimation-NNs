@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Render stereo pairs</title>
+<!-- collect.html?split=train&count=1600 renders pairs west of the centre, split=test east of it. The server saves them in runs/toronto/. -->
+<script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<p id="state">Loading</p>
+<script type="module">
+import * as THREE from "three";
+import { loadCity } from "./city.js";
+import { Eye, EYE } from "./sense.js";
+
+const ask = new URLSearchParams(location.search), split = ask.get("split") ?? "test", count = +(ask.get("count") ?? 100), BASELINE = 0.532;
+const renderer = new THREE.WebGLRenderer(), city = await loadCity(renderer), eye = new Eye(renderer, city.scene);
+let seed = split === "train" ? 11 : 5;
+const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647, between = (a, b) => a + (b - a) * random();
+const gauss = () => (random() + random() + random() - 1.5) * 1.2;
+
+for (let n = 0; n < count;) {
+  const x = split === "train" ? between(city.low[0] + 60, 0) : between(100, city.high[0] - 60), z = between(-city.high[1] + 60, -city.low[1] - 350);
+  const at = new THREE.Vector3(x, 3 * Math.exp(between(0, 4.4)), z);
+  if (city.solid(x, at.y, z, 3)) continue;
+  const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.16 * gauss(), between(0, 2 * Math.PI), 0.3 * gauss(), "YXZ"));
+  const left = (await eye.look(at, turn)).slice(), truth = eye.truth();
+  const near = truth.slice().sort()[Math.floor(truth.length * 0.02)];
+  if (near < 2.2) continue;                                     // nothing closer than the hints can match
+  const right = await eye.look(at.clone().add(new THREE.Vector3(BASELINE, 0, 0).applyQuaternion(turn)), turn);
+  const body = new Uint8Array(2 * left.length + (split === "train" ? 0 : truth.byteLength));
+  body.set(left), body.set(right, left.length);
+  if (split !== "train") body.set(new Uint8Array(truth.buffer), 2 * left.length);
+  await fetch(`pair?split=${split}&n=${n}&w=${EYE.width}&h=${EYE.height}`, { method: "POST", body });
+  document.getElementById("state").textContent = `${++n} of ${count}`;
+}
+document.getElementById("state").textContent = `Done: ${count}`;
+</script>
+</html>

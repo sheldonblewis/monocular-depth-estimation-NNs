@@ -3,56 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Depth from one camera</title>
+<title>Toronto flight</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="style.css">
-<script type="importmap">{"imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 </head>
 <body>
-<header>
-  <nav><a href="./" aria-current="page">Flight</a><a href="second.html">Second camera</a></nav>
-  <h1>Depth from one camera</h1>
-  <p>A network predicts distance from each single frame of a drone video. The grey car flies the drone's path.</p>
-</header>
-<main>
-  <section class="views">
-    <figure>
-      <div class="view" id="first"><canvas class="gl"></canvas><canvas class="ink"></canvas></div>
-      <figcaption>First person. Point at the picture to read a distance.</figcaption>
-    </figure>
-    <figure>
-      <div class="view" id="third"><canvas class="gl"></canvas><canvas class="ink"></canvas></div>
-      <figcaption>Third person. Drag to turn, scroll to zoom. The car is drawn at five times its size.</figcaption>
-    </figure>
-  </section>
-  <section class="bar">
-    <button id="play" type="button">Pause</button>
-    <input id="seek" type="range" min="0" max="1" step="0.001" value="0" aria-label="Position in the flight">
-    <output id="clock">0.0 s</output>
-    <fieldset id="mode">
-      <legend>Picture</legend>
-      <label><input type="radio" name="mode" value="0">Video</label>
-      <label><input type="radio" name="mode" value="0.6" checked>Overlay</label>
-      <label><input type="radio" name="mode" value="1">Depth</label>
-    </fieldset>
-    <label class="check"><input id="unsure" type="checkbox">Unsure areas</label>
-    <div class="scale" aria-hidden="true"><span>30 m</span><canvas id="ramp" width="160" height="10"></canvas><span>500 m</span></div>
-  </section>
-  <section class="notes">
-    <table>
-      <thead><tr><th>Target</th><th>Network, one frame</th><th>Video motion</th></tr></thead>
-      <tbody id="rows"></tbody>
-    </table>
-    <div>
-      <p>The network was trained on road scenes from KITTI with stereo pairs and has not seen aerial video.</p>
-      <p>The path and the buildings come from tracking points through the video. The network is not used for them.</p>
-      <p>Both scales assume a building storey of 4 m. The network's distances are multiplied by one constant, <span id="factor"></span>.</p>
-      <p>Unsure areas are where the network's left and right predictions disagree.</p>
-      <p>Video from Mixkit.</p>
-    </div>
-  </section>
-</main>
-<script type="module" src="flight.js"></script>
+<canvas id="gl"></canvas>
+<canvas id="ink"></canvas>
+<div id="corner"></div>
+<dl>
+  <div><dt>Speed</dt><dd><span id="speed">0</span> km/h</dd></div>
+  <div><dt>Height</dt><dd><span id="height">0</span> m</dd></div>
+</dl>
+<p id="state" role="status">Loading the city</p>
+<footer>
+  <input id="seek" type="range" min="0" max="1" step="0.001" value="1" aria-label="Time along the flight">
+  <p>← → turn</p><p>↑ ↓ climb, dive</p><p>Space pause</p>
+  <div class="scale" aria-hidden="true"><span>6 m</span><i></i><span>250 m</span></div>
+  <p class="credit">Contains information licensed under the Open Government Licence – Toronto.</p>
+</footer>
+<script type="module" src="toronto.js"></script>
 </body>
 </html>
