@@ -6,6 +6,12 @@ import { FAR, FINE, NEAR, View, nearest } from "./view.js";
 
 const TICK = 1 / 60, LENS = { focal: EYE.focal, aspect: EYE.width / EYE.height };
 const $ = (id) => document.getElementById(id), state = $("state"), seek = $("seek");
+// The site that serves the page can limit its loads. It names an address that answers 429 once the limit is reached.
+const gate = document.querySelector('meta[name="gate"]')?.content;
+if (gate && (await fetch(gate, { method: "POST" }).then((r) => r.status, () => 0)) === 429) {
+  state.textContent = "The demo has reached its limit for this month.";
+  throw new Error(state.textContent);
+}
 const renderer = new THREE.WebGLRenderer({ canvas: $("gl"), antialias: true, powerPreference: "high-performance" });
 const city = await loadCity(renderer), eye = new Eye(renderer, city.scene), exact = !(await canRun());
 const blocked = (x, y, z) => city.solid(x, y, z, 2.2) || y > 420 || x < city.low[0] + 30 || x > city.high[0] - 30 || -z < city.low[1] + 30 || -z > city.high[1] - 30;
