@@ -12,9 +12,10 @@ const blocked = (x, y, z) => city.solid(x, y, z, 2.2) || y > 420 || x < city.low
 
 // The flight is recorded every tick. The bar moves through it.
 let log = [], frames = [], now = 0, live = true, playing = true, version = 0, waiting = false, failed = "";
-// The flight starts short of the Pier 6 building, heading for the CN Tower beyond it.
-const [px, pz, tx, tz] = [city.pier[0], -city.pier[1], city.tower[0], -city.tower[1]], away = Math.hypot(tx - px, tz - pz), BACK = 66;
-const first = start(px - (BACK * (tx - px)) / away, 12, pz - (BACK * (tz - pz)) / away, Math.atan2(px - tx, pz - tz)), want = { turn: 0, climb: 0 }, keys = new Set();
+// The flight starts low, short of the Pier 6 building and to its street side, heading the way of the CN Tower beyond it.
+const [px, pz] = [city.pier[0], -city.pier[1]], away = Math.hypot(city.tower[0] - px, -city.tower[1] - pz), BACK = 38, ASIDE = -12;
+const [dx, dz] = [(city.tower[0] - px) / away, (-city.tower[1] - pz) / away];
+const first = start(px - BACK * dx + ASIDE * dz, 4, pz - BACK * dz - ASIDE * dx, Math.atan2(-dx, -dz)), want = { turn: 0, climb: 0 }, keys = new Set();
 let body = { ...first };
 const remember = () => log.push({ ...body, frame: frames.length - 1 });
 remember();
