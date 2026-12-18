@@ -14,7 +14,7 @@ if (gate && (await fetch(gate, { method: "POST" }).then((r) => r.status, () => 0
 }
 warm();
 const renderer = new THREE.WebGLRenderer({ canvas: $("gl"), antialias: true, powerPreference: "high-performance" });
-const city = await loadCity(renderer), eye = new Eye(renderer, city.scene), exact = !(await canRun());
+const city = await loadCity(renderer).catch((e) => { state.textContent = "The city did not load. Reload the page."; throw e; }), eye = new Eye(renderer, city.scene), exact = !(await canRun());
 const blocked = (x, y, z) => city.solid(x, y, z, 2.2) || y > 420 || x < city.low[0] + 30 || x > city.high[0] - 30 || -z < city.low[1] + 30 || -z > city.high[1] - 30;
 
 // The flight is recorded every tick. The bar moves through it.

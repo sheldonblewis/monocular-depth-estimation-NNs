@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { loadCity } from "./city.js";
 import { loadGate } from "./gate.js";
+import { get } from "./get.js";
 import { TURN, pose } from "./motion.js";
 import { FINE, View, nearest } from "./view.js";
 
@@ -8,7 +9,7 @@ import { FINE, View, nearest } from "./view.js";
 const BASE = "data/sf/", TICK = 1 / 60;
 const $ = (id) => document.getElementById(id), state = $("state"), seek = $("seek");
 const renderer = new THREE.WebGLRenderer({ canvas: $("gl"), antialias: true, powerPreference: "high-performance" });
-const flight = await (await fetch(`${BASE}flight.json`)).json();
+const flight = await (await get(`${BASE}flight.json`)).json();
 const film = Object.assign(document.createElement("video"), { src: `${BASE}clip.mp4`, muted: true, loop: true, playsInline: true, preload: "auto" });
 const [city, gate, maps] = await Promise.all([loadCity(renderer, `${BASE}city/`), loadGate(BASE), readMaps(), new Promise((done) => film.addEventListener("loadeddata", done, { once: true }))]);
 const worlds = { city, gate }, last = flight.shots.at(-1).end - 0.02;

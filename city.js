@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { pier6 } from "./pier6.js";
+import { get } from "./get.js";
 
 // A city from building outlines with heights and a picture of the ground: central Toronto, or downtown San Francisco.
 // World axes: x east, y up, z south, in metres. The origin is the centre of the area, at street level.
@@ -248,9 +249,9 @@ export function sky() {
 }
 
 export async function loadCity(renderer, base = "data/city/") {
-  const bytes = async (f) => (await fetch(base + f)).arrayBuffer();
-  const [info, flat, spots, photo] = await Promise.all([fetch(base + "city.json").then((r) => r.json()), bytes("buildings.bin").then((b) => new Float32Array(b)),
-    bytes("trees.bin").then((b) => new Float32Array(b)), new THREE.TextureLoader().loadAsync(base + "ground.jpg")]);
+  const bytes = async (f) => (await get(base + f)).arrayBuffer();
+  const [info, flat, spots, photo] = await Promise.all([get(base + "city.json").then((r) => r.json()), bytes("buildings.bin").then((b) => new Float32Array(b)),
+    bytes("trees.bin").then((b) => new Float32Array(b)), get(base + "ground.jpg").then(async (r) => new THREE.TextureLoader().loadAsync(URL.createObjectURL(await r.blob())))]);
   photo.colorSpace = THREE.SRGBColorSpace, photo.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const { low, high, tower, clock, bay, pier } = info, buildings = readBuildings(flat, tower), scene = new THREE.Scene();
   scene.fog = new THREE.Fog(HAZE, 500, 3200);

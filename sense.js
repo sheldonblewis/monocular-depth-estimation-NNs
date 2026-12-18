@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { get } from "./get.js";
 
 // The car's front camera: what the network sees, and the simulator's exact depth for checking it.
 export const SERVED = ["localhost", "127.0.0.1"].includes(location.hostname) && !location.search.includes("browser");      // scripts/serve.py is faster
@@ -54,7 +55,7 @@ export const canRun = async () => SERVED || Boolean(await navigator.gpu?.request
 
 const load = () => (network ??= import(`${RUNTIME}ort.webgpu.min.mjs`).then(async (ort) => {
   ort.env.wasm.wasmPaths = RUNTIME;
-  return { ort, session: await ort.InferenceSession.create("data/depth.onnx", { executionProviders: ["webgpu"] }) };
+  return { ort, session: await ort.InferenceSession.create(new Uint8Array(await (await get("data/depth.onnx")).arrayBuffer()), { executionProviders: ["webgpu"] }) };
 }));
 
 /** Start fetching the network, so that it is ready by the time the city is. */
