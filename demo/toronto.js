@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { loadCity } from "./city.js";
-import { Eye, EYE, askNetwork, canRun } from "./sense.js";
+import { Eye, EYE, SERVED, askNetwork, canRun } from "./sense.js";
 import { CLIMB, CRUISE, TURN, advance, pose, start } from "./motion.js";
 import { FAR, FINE, NEAR, View, nearest } from "./view.js";
 
@@ -17,12 +17,12 @@ const city = await loadCity(renderer), eye = new Eye(renderer, city.scene), exac
 const blocked = (x, y, z) => city.solid(x, y, z, 2.2) || y > 420 || x < city.low[0] + 30 || x > city.high[0] - 30 || -z < city.low[1] + 30 || -z > city.high[1] - 30;
 
 // The flight is recorded every tick. The bar moves through it.
-let log = [], frames = [], now = 0, live = true, playing = false, version = 0, waiting = false, failed = "";
-// The flight starts paused and low, among the trees short of the Pier 6 building, facing it with the CN Tower beyond.
-const [px, pz] = [city.pier[0], -city.pier[1]], away = Math.hypot(city.tower[0] - px, -city.tower[1] - pz), BACK = 120, ASIDE = 40;
+let log = [], frames = [], now = 0, live = true, playing = !SERVED, version = 0, waiting = false, failed = "";
+// The flight starts high over the harbour, facing the city and the CN Tower. On the local server it starts paused and low, among the trees short of the Pier 6 building.
+const [px, pz] = [city.pier[0], -city.pier[1]], away = Math.hypot(city.tower[0] - px, -city.tower[1] - pz), [BACK, ASIDE, HIGH] = SERVED ? [120, 40, 4] : [450, 0, 150];
 const [dx, dz] = [(city.tower[0] - px) / away, (-city.tower[1] - pz) / away];
 const [sx, sz] = [px - BACK * dx + ASIDE * dz, pz - BACK * dz - ASIDE * dx];
-const first = start(sx, 4, sz, Math.atan2(sx - px, sz - pz)), want = { turn: 0, climb: 0 }, keys = new Set();
+const first = start(sx, HIGH, sz, Math.atan2(sx - px, sz - pz)), want = { turn: 0, climb: 0 }, keys = new Set();
 let body = { ...first };
 const remember = () => log.push({ ...body, frame: frames.length - 1 });
 remember();
