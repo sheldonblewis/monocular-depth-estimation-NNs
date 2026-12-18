@@ -1,13 +1,13 @@
 import * as THREE from "three";
 import { loadCity } from "./city.js";
-import { Eye, EYE, askNetwork } from "./sense.js";
+import { Eye, EYE, askNetwork, canRun } from "./sense.js";
 import { CLIMB, CRUISE, TURN, advance, pose, start } from "./motion.js";
 import { FAR, FINE, NEAR, View, nearest } from "./view.js";
 
 const TICK = 1 / 60, LENS = { focal: EYE.focal, aspect: EYE.width / EYE.height };
 const $ = (id) => document.getElementById(id), state = $("state"), seek = $("seek");
 const renderer = new THREE.WebGLRenderer({ canvas: $("gl"), antialias: true, powerPreference: "high-performance" });
-const city = await loadCity(renderer), eye = new Eye(renderer, city.scene);
+const city = await loadCity(renderer), eye = new Eye(renderer, city.scene), exact = !(await canRun());
 const blocked = (x, y, z) => city.solid(x, y, z, 2.2) || y > 420 || x < city.low[0] + 30 || x > city.high[0] - 30 || -z < city.low[1] + 30 || -z > city.high[1] - 30;
 
 // The flight is recorded every tick. The bar moves through it.
@@ -53,8 +53,8 @@ async function look() {
   for (let t = 0; t < lead; t += TICK) advance(soon, want, TICK);
   const turned = pose(soon);
   try {
-    const picture = await eye.look(position, turned), close = bumper(s) < 6 ? eye.truth() : null;      // the network cannot judge a blank wall at arm's length
-    const asked = await askNetwork(picture), full = close ?? asked;
+    const picture = await eye.look(position, turned), close = exact || bumper(s) < 6 ? eye.truth() : null;      // the network cannot judge a blank wall at arm's length
+    const full = close ?? (await askNetwork(picture));
     if (mine === version) {
       const codes = new Uint8Array(FINE[0] * FINE[1]);
       for (let j = 0; j < FINE[1]; j++) for (let i = 0; i < FINE[0]; i++) codes[j * FINE[0] + i] = Math.max(0, Math.min(255, (255 * Math.log(Math.abs(full[2 * j * EYE.width + 2 * i]) / NEAR)) / Math.log(FAR / NEAR)));
@@ -62,7 +62,7 @@ async function look() {
       frames.push({ fine: codes, position, turned, time });
     }
     failed = "";
-  } catch { failed = "No depth. Start scripts/serve.py"; }
+  } catch { failed = "The network did not start."; }
   waiting = false;
 }
 
@@ -115,7 +115,7 @@ function draw(stamp) {
 
   if (live) seek.value = 1; else if (document.activeElement !== seek || playing) seek.value = now / Math.max(TICK, end());
   seek.style.setProperty("--at", seek.value);
-  const text = failed || (!frames.length ? "Starting the network" : !playing ? "Paused" : "");
+  const text = failed || (!frames.length ? "Loading the network" : !playing ? "Paused" : exact ? "This browser has no WebGPU. The depth shown is exact, not the network's." : "");
   if (state.textContent !== text) state.textContent = text;
 }
 window.demo = { get body() { return body; }, get log() { return log; }, get frames() { return frames; }, want, keys, city, renderer, at, view, ranges, get now() { return now; } };

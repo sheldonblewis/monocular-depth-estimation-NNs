@@ -3,3 +3,5 @@ numpy
 pillow
 matplotlib
 opencv-python-headless
+onnx
+onnxconverter-common

@@ -1,21 +1,24 @@
-"""Write the network as an ONNX file that the page runs in the browser.
+"""Write the network as a half-precision ONNX file that the page runs in the browser.
 
     python scripts/export.py [WEIGHTS] [OUT]
 
 Input: one RGB image, 1 x 3 x 288 x 512, values 0 to 1. Output: depth in metres, 288 x 512,
-negative where the left and right predictions disagree by more than 15%, as scripts/serve.py returns it.
+negative where the left and right predictions disagree by more than 15%.
 """
 import sys
 from pathlib import Path
 
+import onnx
 import torch
+from onnxconverter_common import float16
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from depth.losses import warp
 from depth.net import DemoNet, Dinov2Encoder
 
-SCALE, FOCAL, BASELINE, SIZE = 0.80, 0.58, 0.532, (288, 512)   # as in scripts/serve.py
+SCALE = 0.80                                                   # corrects the depth for the smaller picture the page sends
+FOCAL, BASELINE, SIZE = 0.58, 0.532, (288, 512)                # the training cameras: focal length / width, metres apart
 
 
 class Depth(torch.nn.Module):
@@ -37,4 +40,11 @@ if __name__ == "__main__":
     net.load_state_dict(torch.load(weights, map_location="cpu", weights_only=True), strict=False)
     torch.onnx.export(Depth(net.float()), torch.zeros(1, 3, *SIZE), str(out), input_names=["image"], output_names=["depth"],
                       opset_version=17, dynamo=False)
+    half = float16.convert_float_to_float16(onnx.load(out), keep_io_types=True)
+    for node in half.graph.node:                                 # the exporter's own casts still ask for full precision
+        if node.op_type == "Cast" and "_cast" not in node.name:
+            for a in node.attribute:
+                if a.name == "to" and a.i == onnx.TensorProto.FLOAT:
+                    a.i = onnx.TensorProto.FLOAT16
+    onnx.save(half, out)
     print(out, f"{out.stat().st_size / 1e6:.1f} MB")
