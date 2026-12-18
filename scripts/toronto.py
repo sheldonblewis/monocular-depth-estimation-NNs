@@ -20,6 +20,7 @@ import numpy as np
 GIS = "https://gis.toronto.ca/arcgis/rest/services"
 WEST, SOUTH, EAST, NORTH = -79.3995, 43.6370, -79.3705, 43.6575
 CN_TOWER = -79.38706, 43.64257
+PIER_6 = -79.38005, 43.63974                                   # the building with the BeaverTails, modelled by hand in demo/pier6.js
 HALF, EQUATOR = 20037508.342789244, 6378137.0
 
 
@@ -76,6 +77,19 @@ def photo(folder, zoom):
     left, top = ((mercator(WEST, 0)[0] + HALF) / size - x0) * 256, ((HALF - mercator(0, NORTH)[1]) / size - y0) * 256
     right, bottom = ((mercator(EAST, 0)[0] + HALF) / size - x0) * 256, ((HALF - mercator(0, SOUTH)[1]) / size - y0) * 256
     return sheet[round(top):round(bottom), round(left):round(right)]
+
+
+def local(lon, lat):
+    return [SHRINK * (a - b) for a, b in zip(mercator(lon, lat), CENTRE)]
+
+
+def pier(buildings):
+    """Centre of the outline at PIER_6, and the turn that points its long side south, towards the water."""
+    ring = min((r for _, r in buildings), key=lambda r: np.linalg.norm(r.mean(0) - local(*PIER_6)))
+    sides = np.roll(ring, -1, 0) - ring
+    along = sides[np.linalg.norm(sides, axis=1).argmax()]
+    along = along * -np.sign(along[1])
+    return [*ring.mean(0).tolist(), math.atan2(along[0], -along[1])]
 
 
 def simplify(ring, tolerance=0.25):
@@ -136,6 +150,6 @@ if __name__ == "__main__":
             cv2.circle(taken, (int(x), int(y)), 5, 1, -1)
             trees.append((x + LOW[0], HIGH[1] - y))
     np.array(trees, "<f4").tofile(out / "trees.bin")
-    (out / "city.json").write_text(json.dumps({"low": LOW, "high": HIGH, "tower": [SHRINK * (a - b) for a, b in zip(mercator(*CN_TOWER), CENTRE)]}))
+    (out / "city.json").write_text(json.dumps({"low": LOW, "high": HIGH, "tower": local(*CN_TOWER), "pier": pier(buildings)}))
     print(f"{len(buildings)} building parts, {sum(len(r) for _, r in buildings)} points, tallest {buildings[0][0]:.0f} m, photo {w}x{h}, {len(trees)} trees, "
           f"area {HIGH[0] - LOW[0]:.0f} x {HIGH[1] - LOW[1]:.0f} m")

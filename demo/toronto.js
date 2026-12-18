@@ -12,7 +12,9 @@ const blocked = (x, y, z) => city.solid(x, y, z, 2.2) || y > 420 || x < city.low
 
 // The flight is recorded every tick. The bar moves through it.
 let log = [], frames = [], now = 0, live = true, playing = true, version = 0, waiting = false, failed = "";
-const first = start(64, 45, 536, 4.97), want = { turn: 0, climb: 0 }, keys = new Set();
+// The flight starts short of the Pier 6 building, heading for the CN Tower beyond it.
+const [px, pz, tx, tz] = [city.pier[0], -city.pier[1], city.tower[0], -city.tower[1]], away = Math.hypot(tx - px, tz - pz), BACK = 66;
+const first = start(px - (BACK * (tx - px)) / away, 12, pz - (BACK * (tz - pz)) / away, Math.atan2(px - tx, pz - tz)), want = { turn: 0, climb: 0 }, keys = new Set();
 let body = { ...first };
 const remember = () => log.push({ ...body, frame: frames.length - 1 });
 remember();

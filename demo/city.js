@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { pier6 } from "./pier6.js";
 
 // A city from building outlines with heights and a picture of the ground: central Toronto, or downtown San Francisco.
 // World axes: x east, y up, z south, in metres. The origin is the centre of the area, at street level.
@@ -251,7 +252,7 @@ export async function loadCity(renderer, base = "data/city/") {
   const [info, flat, spots, photo] = await Promise.all([fetch(base + "city.json").then((r) => r.json()), bytes("buildings.bin").then((b) => new Float32Array(b)),
     bytes("trees.bin").then((b) => new Float32Array(b)), new THREE.TextureLoader().loadAsync(base + "ground.jpg")]);
   photo.colorSpace = THREE.SRGBColorSpace, photo.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  const { low, high, tower, clock, bay } = info, buildings = readBuildings(flat, tower), scene = new THREE.Scene();
+  const { low, high, tower, clock, bay, pier } = info, buildings = readBuildings(flat, tower), scene = new THREE.Scene();
   scene.fog = new THREE.Fog(HAZE, 500, 3200);
   const dome = sky();
   scene.add(dome, new THREE.HemisphereLight("#dbe8f5", "#8c857a", 1.9));
@@ -269,14 +270,17 @@ export async function loadCity(renderer, base = "data/city/") {
   const lake = new THREE.Mesh(new THREE.PlaneGeometry(12000, 6000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: "#2f4b50" }));
   lake.position.set(0, -0.8, middle[1] + 3000 + deep / 2 - 250);
   const map = heightMap(buildings, spots, low, high, tower);
-  const solid = [walls(buildings, map.at), roofs(buildings, low, high, photo), ...(tower ? [cnTower(tower[0], -tower[1])] : []), ...(clock ? [clockTower(clock[0], -clock[1], clock[2])] : []), ...trees(spots)];
+  // A building modelled by hand is left out of the plain ones, but still keeps the car out.
+  const plain = pier ? buildings.filter(({ ring }) => Math.hypot(ring.reduce((a, p) => a + p.x, 0) / ring.length - pier[0], ring.reduce((a, p) => a + p.y, 0) / ring.length - pier[1]) > 4) : buildings;
+  const mirror = pier && new THREE.PMREMGenerator(renderer).fromScene(new THREE.Scene().add(sky()), 0, 0.1, 100).texture;
+  const solid = [walls(plain, map.at), roofs(plain, low, high, photo), ...(pier ? [pier6(pier[0], -pier[1], pier[2], mirror)] : []), ...(tower ? [cnTower(tower[0], -tower[1])] : []), ...(clock ? [clockTower(clock[0], -clock[1], clock[2])] : []), ...trees(spots)];
   if (bay) {                                                    // water beyond a straight shore: a point on it, and the way out, as for clock
     lake.geometry.translate(0, 0, -3000), lake.rotation.y = bay[2] - Math.PI / 2, lake.position.set(bay[0], 0.3, -bay[1]);
   }
   scene.add(ground, land, ...(tower || bay ? [lake] : []), ...solid);
-  for (const o of solid) o.traverse((c) => { c.castShadow = c.receiveShadow = true; });
+  for (const o of solid) o.traverse((c) => { c.castShadow = true, c.receiveShadow = !o.userData.sunlit; });
   ground.receiveShadow = true;
   renderer.shadowMap.enabled = true, renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false, renderer.shadowMap.needsUpdate = true;       // nothing in the city moves
-  return { scene, sky: dome, low, high, tower, ...map };
+  return { scene, sky: dome, low, high, tower, pier, ...map };
 }
