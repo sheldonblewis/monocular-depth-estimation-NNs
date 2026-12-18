@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { HAZE, SUN, sky } from "./city.js";
+import { get } from "./get.js";
 
 // The Golden Gate Bridge from its published dimensions, and the Marin headland as recovered from the video.
 // Axes: x west, y up from the water, z north. The north tower stands at the origin and the bridge runs to -z. Metres.
@@ -75,7 +76,7 @@ function ground(points) {
 }
 
 export async function loadGate(base = "data/sf/") {
-  const points = await (await fetch(`${base}headland.json`)).json(), height = ground(points), scene = new THREE.Scene(), dome = sky();
+  const points = await (await get(`${base}headland.json`)).json(), height = ground(points), scene = new THREE.Scene(), dome = sky();
   scene.fog = new THREE.Fog(HAZE, 900, 9000);
   const sun = new THREE.DirectionalLight("#fff1dc", 2.6);
   sun.position.copy(SUN).multiplyScalar(1800);
