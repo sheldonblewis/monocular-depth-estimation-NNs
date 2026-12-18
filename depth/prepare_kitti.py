@@ -1,6 +1,6 @@
-"""Build our KITTI subset: choose frames, download only those, and cache them small.
+"""Build the KITTI subset: choose frames, download only those, and cache them small.
 
-    python -m depth.prepare_kitti --choose-frames               # rewrite splits/ (already done)
+    python -m depth.prepare_kitti --choose-frames               # rewrite splits/
     python -m depth.prepare_kitti --out data/kitti              # full subset
     python -m depth.prepare_kitti --out data/sample --limit 12  # a few frames per split
 
@@ -30,7 +30,7 @@ SIZE = (640, 192)           # cached width, height
 MAX_TRAIN_PER_DRIVE = 150   # otherwise two long drives supply about 42% of the frames
 MAX_VAL_PER_DRIVE = 70
 # The standard validation list shares its drives with training, so its frames are near
-# duplicates of training frames. We hold out whole drives instead.
+# duplicates of training frames. Whole drives are held out instead.
 VAL_DRIVES = ("2011_09_26_drive_0005", "2011_09_26_drive_0032", "2011_09_26_drive_0035")
 MIN_SPEED = 0.5             # m/s; a parked car records the same view again and again
 SPLIT_DIR = Path(__file__).resolve().parents[1] / "splits"

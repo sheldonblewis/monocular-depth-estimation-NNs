@@ -53,7 +53,7 @@ class DinoEncoder(nn.Module):
         self.requires_grad_(False)
 
     def positions(self, h, w):
-        """The 14 x 14 position embedding, resized to our patch grid."""
+        """The 14 x 14 position embedding, resized to the patch grid."""
         grid = self.pos_embed[:, 1:].transpose(1, 2).view(1, -1, 14, 14)
         grid = F.interpolate(grid, (h, w), mode="bicubic", align_corners=False)
         return torch.cat([self.pos_embed[:, :1], grid.flatten(2).transpose(1, 2)], 1)

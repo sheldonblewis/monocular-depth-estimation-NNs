@@ -38,7 +38,7 @@ def project_velodyne(points, cam, velo):
 
     Returns (row, col, z, x_velo) per visible pixel, keeping the nearest point where several
     share a pixel. `z` is depth along the camera axis. `x_velo` is forward distance from the
-    LiDAR, which the published Eigen-split evaluation code uses as depth; we keep both.
+    LiDAR, which the published Eigen-split evaluation code uses as depth; both are kept.
     """
     points = points[points[:, 0] > 0]
     xyz1 = np.column_stack([points[:, :3], np.ones(len(points))])

@@ -1,7 +1,7 @@
 """Read single files out of a zip archive on a web server, without downloading the archive.
 
-A zip stores an index of its contents at the end. We fetch that index with an HTTP
-range request, then fetch only the byte ranges of the files we need.
+A zip stores an index of its contents at the end. That index is fetched with an HTTP
+range request, then only the byte ranges of the files needed.
 """
 import io
 import struct
