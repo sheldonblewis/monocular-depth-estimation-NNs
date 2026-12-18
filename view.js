@@ -8,25 +8,30 @@ const FONT = '"Geist Mono", ui-monospace, "SF Mono", monospace';
 export const FINE = [256, 144];
 export const NEAR = 6, FAR = 250;                                      // ends of the colour scale, metres
 const SCALE = [[255, 226, 130], [255, 170, 51], [242, 72, 88], [150, 48, 172], [62, 46, 150]];      // near to far, evenly spaced
-const sheet = new THREE.DataTexture(new Uint8Array(FINE[0] * FINE[1]), ...FINE, THREE.RedFormat);
-sheet.minFilter = sheet.magFilter = THREE.LinearFilter, sheet.unpackAlignment = 1;
+const page = () => Object.assign(new THREE.DataTexture(new Uint8Array(FINE[0] * FINE[1]), ...FINE, THREE.RedFormat), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, unpackAlignment: 1 });
+const sheet = page(), older = page();
 const shot = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.HalfFloatType });
 const field = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
 const shared = { view: { value: shot.texture }, turn: { value: new THREE.Matrix3() }, lens: { value: new THREE.Vector4() }, px: { value: new THREE.Vector2() } };
 const VERTEX = "varying vec2 p; void main() { p = position.xy; gl_Position = vec4(position.xy, 0., 1.); }";
 const SHARED = `varying vec2 p; uniform sampler2D view; uniform mat3 turn; uniform vec4 lens; uniform vec2 px;
     float luma(vec2 uv) { return pow(dot(min(texture2D(view, uv).rgb, 1.), vec3(.25, .6, .15)), .4545); }
-    vec2 place(vec2 q) {                                        // where a point of this view was in the network's picture
-      vec3 d = turn * vec3(q * lens.xy, -1.); return d.z > 0. ? vec2(-1.) : vec2(.5 + .5 * d.x / -d.z / lens.z, .5 - .5 * d.y / -d.z / lens.w); }`;
+    vec2 placed(mat3 m, vec2 q) {                               // where a point of this view was in one of the network's pictures
+      vec3 d = m * vec3(q * lens.xy, -1.); return d.z > 0. ? vec2(-1.) : vec2(.5 + .5 * d.x / -d.z / lens.z, .5 - .5 * d.y / -d.z / lens.w); }
+    vec2 place(vec2 q) { return placed(turn, q); }`;
 // The depth map spread over the view, at half its size. Its edges follow the picture's own edges.
+// A new map takes over from the one before it gradually.
 const spread = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-  depthTest: false, depthWrite: false, uniforms: { ...shared, t: { value: sheet } }, vertexShader: VERTEX,
-  fragmentShader: `${SHARED} uniform sampler2D t;
+  depthTest: false, depthWrite: false, uniforms: { ...shared, t: { value: sheet }, was: { value: older }, turned: { value: new THREE.Matrix3() }, share: { value: 1 } }, vertexShader: VERTEX,
+  fragmentShader: `${SHARED} uniform sampler2D t, was; uniform mat3 turned; uniform float share;
+    float depth(vec2 q) {
+      float now = texture2D(t, place(q)).r; vec2 b = placed(turned, q);
+      return share >= 1. || min(min(b.x, 1. - b.x), min(b.y, 1. - b.y)) < 0. ? now : mix(texture2D(was, b).r, now, share); }
     void main() {
       vec2 uv = .5 + .5 * p; float l = luma(uv), f = 0., w = 0.;
       for (int i = 0; i < 16; i++) {
         float a = float(i) * 2.39996, d = 13. * sqrt((float(i) + .3) / 16.); vec2 o = vec2(cos(a), sin(a)) * d * px;
-        float k = exp(-pow((luma(uv + o) - l) * 14., 2.)) + .002; f += k * texture2D(t, place(p + 2. * o)).r; w += k; }
+        float k = exp(-pow((luma(uv + o) - l) * 14., 2.)) + .002; f += k * depth(p + 2. * o); w += k; }
       gl_FragColor = vec4(f / w, 0., 0., 1.); }`,
 }));
 const over = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
@@ -153,9 +158,9 @@ export class View {
     this.side.lookAt(s.position.clone().add(new THREE.Vector3(Math.sin(s.yaw), 0.1, Math.cos(s.yaw)).multiplyScalar(1.1)));
   }
 
-  /** s = the car, eye = { position, turned } of the camera, frame = the depth map, found = markers, ahead = the path, film = a scene to show instead of the city. */
-  draw({ time, s, eye, frame, found, ahead, snap, film }) {
-    const { renderer, front, side, box, lens } = this, w = innerWidth, h = innerHeight, u = over.material.uniforms;
+  /** s = the car, eye = { position, turned } of the camera, frame = the depth map, prior = the map before it, found = markers, ahead = the path, film = a scene to show instead of the city. */
+  draw({ time, s, eye, frame, prior, found, ahead, snap, film }) {
+    const { renderer, front, side, box, lens } = this, w = innerWidth, h = innerHeight, u = over.material.uniforms, v = spread.material.uniforms;
     this.fit(w, h);
     const wide = 0.5 / lens.focal, high = wide / lens.aspect, tan = this.room * Math.min(wide / (w / h), high);
     front.fov = (2 * Math.atan(tan) * 180) / Math.PI, front.aspect = w / h, front.updateProjectionMatrix();
@@ -164,7 +169,13 @@ export class View {
     if (frame) {
       if (sheet.image.data !== frame.fine) sheet.image.data = frame.fine, sheet.needsUpdate = true;
       u.turn.value.setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(frame.turned.clone().invert().multiply(eye.turned)));
-      u.sweep.value = film ? 9 : ((time - frame.time) / 0.9) * 1.1;      // the pulse marks a new map from the live network
+      const turnOf = (f) => new THREE.Matrix4().makeRotationFromQuaternion(f.turned.clone().invert().multiply(eye.turned)), gap = prior ? frame.shown - prior.shown : 9;
+      v.share.value = gap < 0.5 ? Math.min(1, (time - frame.shown) / gap) : 1;
+      if (v.share.value < 1) {
+        if (older.image.data !== prior.fine) older.image.data = prior.fine, older.needsUpdate = true;
+        v.turned.value.setFromMatrix4(turnOf(prior));
+      }
+      u.sweep.value = film || gap < 0.3 ? 9 : ((time - frame.time) / 0.9) * 1.1;      // the pulse marks a new map when they come slowly
       u.lens.value.set(tan * front.aspect, tan, wide, high);
     }
     film?.show((tan * front.aspect) / wide, tan / high);
