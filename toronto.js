@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { loadCity } from "./city.js";
-import { Eye, EYE, SERVED, askNetwork, canRun } from "./sense.js";
+import { Eye, EYE, SERVED, askNetwork, canRun, warm } from "./sense.js";
 import { CLIMB, CRUISE, TURN, advance, pose, start } from "./motion.js";
 import { FAR, FINE, NEAR, View, nearest } from "./view.js";
 
@@ -12,6 +12,7 @@ if (gate && (await fetch(gate, { method: "POST" }).then((r) => r.status, () => 0
   state.textContent = "The demo has reached its limit for this month.";
   throw new Error(state.textContent);
 }
+warm();
 const renderer = new THREE.WebGLRenderer({ canvas: $("gl"), antialias: true, powerPreference: "high-performance" });
 const city = await loadCity(renderer), eye = new Eye(renderer, city.scene), exact = !(await canRun());
 const blocked = (x, y, z) => city.solid(x, y, z, 2.2) || y > 420 || x < city.low[0] + 30 || x > city.high[0] - 30 || -z < city.low[1] + 30 || -z > city.high[1] - 30;
