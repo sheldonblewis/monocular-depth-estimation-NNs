@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toronto flight</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="ink"></canvas>
+<div id="corner"></div>
+<dl>
+  <div><dt>Speed</dt><dd><span id="speed">0</span> km/h</dd></div>
+  <div><dt>Height</dt><dd><span id="height">0</span> m</dd></div>
+</dl>
+<p id="state" role="status">Loading the city</p>
+<footer>
+  <input id="seek" type="range" min="0" max="1" step="0.001" value="1" aria-label="Time along the flight">
+  <p>← → turn</p><p>↑ ↓ climb, dive</p><p>Space pause</p>
+  <div class="scale" aria-hidden="true"><span>6 m</span><i></i><span>250 m</span></div>
+  <p class="credit">Contains information licensed under the Open Government Licence – Toronto.</p>
+</footer>
+<script type="module" src="toronto.js"></script>
+</body>
+</html>

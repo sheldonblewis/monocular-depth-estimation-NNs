@@ -1,0 +1,25 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #04060c; color: #fff; font: 400 11px/1.4 "Geist Mono", ui-monospace, "SF Mono", monospace; -webkit-font-smoothing: antialiased; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#ink { pointer-events: none; }
+#corner { position: fixed; right: 28px; top: 28px; pointer-events: none; box-shadow: 0 0 0 1px rgba(255, 255, 255, .22), 0 18px 60px rgba(0, 0, 0, .55); }
+dl { position: fixed; left: 28px; top: 24px; margin: 0; display: grid; gap: 14px; text-shadow: 0 0 8px rgba(0, 0, 0, .8); }
+dt { color: rgba(255, 255, 255, .6); }
+dd { margin: 0; color: rgba(255, 255, 255, .6); }
+dd span { font-size: 26px; font-weight: 500; letter-spacing: -.04em; color: #fff; font-variant-numeric: tabular-nums; }
+#state { position: fixed; left: 50%; top: 28px; transform: translateX(-50%); margin: 0; font-size: 13px; text-shadow: 0 0 8px #000; }
+#state:empty { display: none; }
+footer { position: fixed; left: 0; right: 0; bottom: 0; padding: 50px 28px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; color: rgba(255, 255, 255, .72); background: linear-gradient(transparent, rgba(3, 5, 12, .85)); }
+footer p { margin: 0; }
+a { color: inherit; }
+.scale { display: flex; align-items: center; gap: 8px; }
+.scale i { width: 150px; height: 3px; background: linear-gradient(90deg, #ffe282, #ffaa33, #f24858, #9630ac, #3e2e96); }
+footer .credit { margin-left: auto; color: rgba(255, 255, 255, .5); }
+#seek { flex: 0 0 100%; height: 24px; margin: 0; appearance: none; background: linear-gradient(90deg, #fff calc(var(--at, 1) * 100%), rgba(255, 255, 255, .25) 0) center / 100% 1px no-repeat; cursor: pointer; }
+#seek::-webkit-slider-thumb { appearance: none; width: 2px; height: 16px; background: #fff; }
+#seek::-moz-range-thumb { border: 0; border-radius: 0; width: 2px; height: 16px; background: #fff; }
+:focus-visible { outline: 1px solid rgba(255, 255, 255, .5); outline-offset: 2px; }
+@media (max-width: 760px) { .scale { display: none; } footer .credit { margin-left: 0; } }
+.scale b { font-weight: inherit; }
+body:not([data-shot="gate"]) .scale b:last-child, body[data-shot="gate"] .scale b:first-child { display: none; }
+body[data-shot] #gl, body[data-shot] #ink { opacity: var(--lit, 1); }
