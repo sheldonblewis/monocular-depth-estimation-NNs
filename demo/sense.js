@@ -51,7 +51,7 @@ const RUNTIME = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/";
 let network;
 
 /** Whether the network can run: on the local server, or in this browser on the graphics card. */
-export const canRun = async () => SERVED || Boolean(await navigator.gpu?.requestAdapter());
+export const canRun = async () => SERVED || Boolean((await navigator.gpu?.requestAdapter())?.features.has("shader-f16"));      // the network is stored at half precision
 
 const load = () => (network ??= import(`${RUNTIME}ort.webgpu.min.mjs`).then(async (ort) => {
   ort.env.wasm.wasmPaths = RUNTIME;
@@ -59,7 +59,7 @@ const load = () => (network ??= import(`${RUNTIME}ort.webgpu.min.mjs`).then(asyn
 }));
 
 /** Start fetching the network, so that it is ready by the time the city is. */
-export const warm = () => { if (!SERVED && navigator.gpu) load().catch(() => {}); };
+export const warm = async () => { if (!SERVED && (await canRun())) load().catch(() => {}); };
 
 /** The network's depth for an image, in metres. Negative where its two predictions disagree. */
 export async function askNetwork(bytes) {
