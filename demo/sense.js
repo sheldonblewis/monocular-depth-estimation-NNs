@@ -52,14 +52,18 @@ let network;
 /** Whether the network can run: on the local server, or in this browser on the graphics card. */
 export const canRun = async () => SERVED || Boolean(await navigator.gpu?.requestAdapter());
 
+const load = () => (network ??= import(`${RUNTIME}ort.webgpu.min.mjs`).then(async (ort) => {
+  ort.env.wasm.wasmPaths = RUNTIME;
+  return { ort, session: await ort.InferenceSession.create("data/depth.onnx", { executionProviders: ["webgpu"] }) };
+}));
+
+/** Start fetching the network, so that it is ready by the time the city is. */
+export const warm = () => { if (!SERVED && navigator.gpu) load().catch(() => {}); };
+
 /** The network's depth for an image, in metres. Negative where its two predictions disagree. */
 export async function askNetwork(bytes) {
   if (SERVED) return new Float32Array(await (await fetch(`depth?w=${EYE.width}&h=${EYE.height}`, { method: "POST", body: bytes })).arrayBuffer());
-  network ??= import(`${RUNTIME}ort.webgpu.min.mjs`).then(async (ort) => {
-    ort.env.wasm.wasmPaths = RUNTIME;
-    return { ort, session: await ort.InferenceSession.create("data/depth.onnx", { executionProviders: ["webgpu"] }) };
-  });
-  const { ort, session } = await network, n = EYE.width * EYE.height, image = new Float32Array(3 * n);
+  const { ort, session } = await load(), n = EYE.width * EYE.height, image = new Float32Array(3 * n);
   for (let i = 0; i < n; i++) image[i] = bytes[4 * i] / 255, image[n + i] = bytes[4 * i + 1] / 255, image[2 * n + i] = bytes[4 * i + 2] / 255;
   return (await session.run({ image: new ort.Tensor("float32", image, [1, 3, EYE.height, EYE.width]) })).depth.data;
 }
