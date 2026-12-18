@@ -123,6 +123,8 @@ function draw(stamp) {
 
   view.draw({ time: now, s, eye: { position: eyeOf(s), turned: s.turned }, frame, found: frame ? ranges(frame, s) : [], ahead: ahead(s), snap: live !== wasLive });
   wasLive = live, $("speed").textContent = Math.round(s.speed * 3.6), $("height").textContent = Math.round(s.y);
+  const heading = (((-s.yaw * 180) / Math.PI) % 360 + 360) % 360;      // clockwise from north, which is -z
+  $("heading").textContent = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(heading / 45) % 8], $("compass").style.setProperty("--north", `${-heading}deg`);
 
   if (live) seek.value = 1; else if (document.activeElement !== seek || playing) seek.value = now / Math.max(TICK, end());
   seek.style.setProperty("--at", seek.value);

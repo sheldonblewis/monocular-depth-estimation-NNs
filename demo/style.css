@@ -7,6 +7,9 @@ dl { position: fixed; left: 28px; top: 24px; margin: 0; display: grid; gap: 14px
 dt { color: rgba(255, 255, 255, .6); }
 dd { margin: 0; color: rgba(255, 255, 255, .6); }
 dd span { font-size: 26px; font-weight: 500; letter-spacing: -.04em; color: #fff; font-variant-numeric: tabular-nums; }
+.heading { display: flex; align-items: center; gap: 9px; }
+#compass { width: 24px; height: 24px; fill: none; stroke: rgba(255, 255, 255, .45); stroke-width: 1; }
+#compass path { stroke: #fff; stroke-width: 1.5; transform: rotate(var(--north, 0deg)); }
 #state { position: fixed; left: 50%; top: 28px; transform: translateX(-50%); margin: 0; font-size: 13px; text-shadow: 0 0 8px #000; }
 #state:empty { display: none; }
 footer { position: fixed; left: 0; right: 0; bottom: 0; padding: 50px 28px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; color: rgba(255, 255, 255, .72); background: linear-gradient(transparent, rgba(3, 5, 12, .85)); }
