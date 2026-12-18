@@ -68,7 +68,7 @@ async function look() {
       const codes = new Uint8Array(FINE[0] * FINE[1]);
       for (let j = 0; j < FINE[1]; j++) for (let i = 0; i < FINE[0]; i++) codes[j * FINE[0] + i] = Math.max(0, Math.min(255, (255 * Math.log(Math.abs(full[Math.floor(((j + 0.5) * EYE.height) / FINE[1]) * EYE.width + Math.floor(((i + 0.5) * EYE.width) / FINE[0])]) / NEAR)) / Math.log(FAR / NEAR)));
       lead += 0.3 * (Math.min(0.8, 1.5 * (now - time)) - lead);      // a map arrives after one delay and stays for another
-      frames.push({ fine: codes, position, turned, time });
+      frames.push({ fine: codes, position, turned, time, shown: now });
       if (frames.length === 1) log[0].frame = 0;
     }
     failed = "";
@@ -121,7 +121,7 @@ function draw(stamp) {
   else if (playing) { now = Math.min(end(), now + passed); if (now >= end()) playing = false; }
   const s = at(now), frame = frames[s.frame];
 
-  view.draw({ time: now, s, eye: { position: eyeOf(s), turned: s.turned }, frame, found: frame ? ranges(frame, s) : [], ahead: ahead(s), snap: live !== wasLive });
+  view.draw({ time: now, s, eye: { position: eyeOf(s), turned: s.turned }, frame, prior: frames[s.frame - 1], found: frame ? ranges(frame, s) : [], ahead: ahead(s), snap: live !== wasLive });
   wasLive = live, $("speed").textContent = Math.round(s.speed * 3.6), $("height").textContent = Math.round(s.y);
   const heading = (((-s.yaw * 180) / Math.PI) % 360 + 360) % 360;      // clockwise from north, which is -z
   $("heading").textContent = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(heading / 45) % 8], $("compass").style.setProperty("--north", `${-heading}deg`);
