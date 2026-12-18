@@ -3,7 +3,7 @@ import * as THREE from "three";
 // The car's front camera: what the network sees, and the simulator's exact depth for checking it.
 export const SERVED = ["localhost", "127.0.0.1"].includes(location.hostname) && !location.search.includes("browser");      // scripts/serve.py is faster
 // The network in the browser shares the graphics card with the drawing, so it gets a smaller picture.
-export const EYE = { ...(SERVED ? { width: 512, height: 288 } : { width: 384, height: 224 }), focal: 0.58 };     // focal length as a share of the width, as in the training data
+export const EYE = { ...(SERVED ? { width: 512, height: 288 } : { width: 320, height: 192 }), focal: 0.58 };     // focal length as a share of the width, as in the training data
 
 const pass = (fragment, uniforms) => new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
   uniforms, depthTest: false, depthWrite: false, vertexShader: "varying vec2 p; void main() { p = uv; gl_Position = vec4(position.xy, 0., 1.); }",
@@ -46,7 +46,7 @@ export class Eye {
   }
 }
 
-const RUNTIME = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+const RUNTIME = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/";
 let network;
 
 /** Whether the network can run: on the local server, or in this browser on the graphics card. */
