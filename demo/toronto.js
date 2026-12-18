@@ -17,11 +17,12 @@ const city = await loadCity(renderer), eye = new Eye(renderer, city.scene), exac
 const blocked = (x, y, z) => city.solid(x, y, z, 2.2) || y > 420 || x < city.low[0] + 30 || x > city.high[0] - 30 || -z < city.low[1] + 30 || -z > city.high[1] - 30;
 
 // The flight is recorded every tick. The bar moves through it.
-let log = [], frames = [], now = 0, live = true, playing = true, version = 0, waiting = false, failed = "";
-// The flight starts low, short of the Pier 6 building and to its street side, heading the way of the CN Tower beyond it.
-const [px, pz] = [city.pier[0], -city.pier[1]], away = Math.hypot(city.tower[0] - px, -city.tower[1] - pz), BACK = 38, ASIDE = -12;
+let log = [], frames = [], now = 0, live = true, playing = false, version = 0, waiting = false, failed = "";
+// The flight starts paused and low, among the trees short of the Pier 6 building, facing it with the CN Tower beyond.
+const [px, pz] = [city.pier[0], -city.pier[1]], away = Math.hypot(city.tower[0] - px, -city.tower[1] - pz), BACK = 120, ASIDE = 40;
 const [dx, dz] = [(city.tower[0] - px) / away, (-city.tower[1] - pz) / away];
-const first = start(px - BACK * dx + ASIDE * dz, 4, pz - BACK * dz - ASIDE * dx, Math.atan2(-dx, -dz)), want = { turn: 0, climb: 0 }, keys = new Set();
+const [sx, sz] = [px - BACK * dx + ASIDE * dz, pz - BACK * dz - ASIDE * dx];
+const first = start(sx, 4, sz, Math.atan2(sx - px, sz - pz)), want = { turn: 0, climb: 0 }, keys = new Set();
 let body = { ...first };
 const remember = () => log.push({ ...body, frame: frames.length - 1 });
 remember();
@@ -53,7 +54,7 @@ function resume() {
 
 let lead = 0.28;
 async function look() {
-  if (waiting || !live || !playing) return;
+  if (waiting || !live || (!playing && frames.length)) return;
   waiting = true;
   // The map is on screen about lead seconds after its picture is taken, so the picture faces where the car will face by then.
   const s = at(now), position = eyeOf(s), soon = { ...body }, time = now, mine = version;
@@ -64,9 +65,10 @@ async function look() {
     const full = close ?? (await askNetwork(picture));
     if (mine === version) {
       const codes = new Uint8Array(FINE[0] * FINE[1]);
-      for (let j = 0; j < FINE[1]; j++) for (let i = 0; i < FINE[0]; i++) codes[j * FINE[0] + i] = Math.max(0, Math.min(255, (255 * Math.log(Math.abs(full[2 * j * EYE.width + 2 * i]) / NEAR)) / Math.log(FAR / NEAR)));
+      for (let j = 0; j < FINE[1]; j++) for (let i = 0; i < FINE[0]; i++) codes[j * FINE[0] + i] = Math.max(0, Math.min(255, (255 * Math.log(Math.abs(full[Math.floor(((j + 0.5) * EYE.height) / FINE[1]) * EYE.width + Math.floor(((i + 0.5) * EYE.width) / FINE[0])]) / NEAR)) / Math.log(FAR / NEAR)));
       lead += 0.3 * (Math.min(0.8, 1.5 * (now - time)) - lead);      // a map arrives after one delay and stays for another
       frames.push({ fine: codes, position, turned, time });
+      if (frames.length === 1) log[0].frame = 0;
     }
     failed = "";
   } catch { failed = "The network did not start."; }
@@ -114,7 +116,8 @@ function draw(stamp) {
   if (live && playing) {
     if (frames.length || failed) for (spare += passed; spare >= TICK; spare -= TICK) tick();
     look();
-  } else if (playing) { now = Math.min(end(), now + passed); if (now >= end()) playing = false; }
+  } else if (live) look();
+  else if (playing) { now = Math.min(end(), now + passed); if (now >= end()) playing = false; }
   const s = at(now), frame = frames[s.frame];
 
   view.draw({ time: now, s, eye: { position: eyeOf(s), turned: s.turned }, frame, found: frame ? ranges(frame, s) : [], ahead: ahead(s), snap: live !== wasLive });

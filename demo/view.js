@@ -11,24 +11,34 @@ const SCALE = [[255, 226, 130], [255, 170, 51], [242, 72, 88], [150, 48, 172], [
 const sheet = new THREE.DataTexture(new Uint8Array(FINE[0] * FINE[1]), ...FINE, THREE.RedFormat);
 sheet.minFilter = sheet.magFilter = THREE.LinearFilter, sheet.unpackAlignment = 1;
 const shot = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.HalfFloatType });
-const over = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-  depthTest: false, depthWrite: false,
-  uniforms: { view: { value: shot.texture }, t: { value: sheet }, turn: { value: new THREE.Matrix3() }, lens: { value: new THREE.Vector4() }, px: { value: new THREE.Vector2() }, on: { value: 0 }, sweep: { value: 9 }, soft: { value: 0.06 } },
-  vertexShader: "varying vec2 p; void main() { p = position.xy; gl_Position = vec4(position.xy, 0., 1.); }",
-  fragmentShader: `varying vec2 p; uniform sampler2D view, t; uniform mat3 turn; uniform vec4 lens; uniform vec2 px; uniform float on, sweep, soft;
+const field = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
+const shared = { view: { value: shot.texture }, turn: { value: new THREE.Matrix3() }, lens: { value: new THREE.Vector4() }, px: { value: new THREE.Vector2() } };
+const VERTEX = "varying vec2 p; void main() { p = position.xy; gl_Position = vec4(position.xy, 0., 1.); }";
+const SHARED = `varying vec2 p; uniform sampler2D view; uniform mat3 turn; uniform vec4 lens; uniform vec2 px;
     float luma(vec2 uv) { return pow(dot(min(texture2D(view, uv).rgb, 1.), vec3(.25, .6, .15)), .4545); }
-    const vec3 scale[5] = vec3[5](${SCALE.map((c) => `vec3(${c.map((v) => (v / 255).toFixed(3))})`)});
-    vec3 ramp(float f) { float k = clamp(f, 0., 1.) * 4.; int i = min(int(k), 3); return mix(scale[i], scale[i + 1], k - float(i)); }
     vec2 place(vec2 q) {                                        // where a point of this view was in the network's picture
-      vec3 d = turn * vec3(q * lens.xy, -1.); return d.z > 0. ? vec2(-1.) : vec2(.5 + .5 * d.x / -d.z / lens.z, .5 - .5 * d.y / -d.z / lens.w); }
+      vec3 d = turn * vec3(q * lens.xy, -1.); return d.z > 0. ? vec2(-1.) : vec2(.5 + .5 * d.x / -d.z / lens.z, .5 - .5 * d.y / -d.z / lens.w); }`;
+// The depth map spread over the view, at half its size. Its edges follow the picture's own edges.
+const spread = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  depthTest: false, depthWrite: false, uniforms: { ...shared, t: { value: sheet } }, vertexShader: VERTEX,
+  fragmentShader: `${SHARED} uniform sampler2D t;
     void main() {
-      vec2 uv = .5 + .5 * p, q = place(p); float l = luma(uv);
-      float inside = on * smoothstep(-.001, soft, min(min(q.x, 1. - q.x), min(q.y, 1. - q.y)));
-      float f = 0., w = 0.;                                     // depth edges follow the picture's own edges
+      vec2 uv = .5 + .5 * p; float l = luma(uv), f = 0., w = 0.;
       for (int i = 0; i < 16; i++) {
         float a = float(i) * 2.39996, d = 13. * sqrt((float(i) + .3) / 16.); vec2 o = vec2(cos(a), sin(a)) * d * px;
         float k = exp(-pow((luma(uv + o) - l) * 14., 2.)) + .002; f += k * texture2D(t, place(p + 2. * o)).r; w += k; }
-      f /= w;
+      gl_FragColor = vec4(f / w, 0., 0., 1.); }`,
+}));
+const over = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  depthTest: false, depthWrite: false,
+  uniforms: { ...shared, depth: { value: field.texture }, on: { value: 0 }, sweep: { value: 9 }, soft: { value: 0.06 } }, vertexShader: VERTEX,
+  fragmentShader: `${SHARED} uniform sampler2D depth; uniform float on, sweep, soft;
+    const vec3 scale[5] = vec3[5](${SCALE.map((c) => `vec3(${c.map((v) => (v / 255).toFixed(3))})`)});
+    vec3 ramp(float f) { float k = clamp(f, 0., 1.) * 4.; int i = min(int(k), 3); return mix(scale[i], scale[i + 1], k - float(i)); }
+    void main() {
+      vec2 uv = .5 + .5 * p, q = place(p); float l = luma(uv);
+      float inside = on * smoothstep(-.001, soft, min(min(q.x, 1. - q.x), min(q.y, 1. - q.y)));
+      float f = texture2D(depth, uv).r;
       float ex = luma(uv + vec2(1.5 * px.x, 0.)) - luma(uv - vec2(1.5 * px.x, 0.)), ey = luma(uv + vec2(0., 1.5 * px.y)) - luma(uv - vec2(0., 1.5 * px.y));
       float edge = smoothstep(.04, .4, length(vec2(ex, ey)));
       vec3 c = ramp(f); float near = 1. - f;
@@ -41,8 +51,8 @@ const over = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMater
       vec3 outc = mix(plain, lit, inside) * (1. - .38 * smoothstep(.55, 1.5, length(p)));
       gl_FragColor = vec4(outc, 1.); }`,
 }));
-over.frustumCulled = false;
-const glass = new THREE.Scene().add(over), flat = new THREE.Camera();
+over.frustumCulled = spread.frustumCulled = false;
+const glass = new THREE.Scene().add(over), blur = new THREE.Scene().add(spread), flat = new THREE.Camera();
 
 /** The overlay's colour for a distance, a little lighter for lines. */
 function colour(metres) {
@@ -120,7 +130,7 @@ export class View {
     const ratio = Math.min(devicePixelRatio, 1.5), canvas = $("ink"), { box, side } = this;
     if (canvas.width === Math.round(w * ratio) && canvas.height === Math.round(h * ratio)) return;
     this.renderer.setPixelRatio(ratio), this.renderer.setSize(w, h, false);
-    shot.setSize(Math.round(w * ratio), Math.round(h * ratio)), over.material.uniforms.px.value.set(1 / (w * ratio), 1 / (h * ratio));
+    shot.setSize(Math.round(w * ratio), Math.round(h * ratio)), field.setSize(Math.round((w * ratio) / 2), Math.round((h * ratio) / 2)), shared.px.value.set(1 / (w * ratio), 1 / (h * ratio));
     canvas.width = Math.round(w * ratio), canvas.height = Math.round(h * ratio), this.pen.setTransform(ratio, 0, 0, ratio, 0, 0);
     const wide = Math.round(Math.max(Math.min(240, w * 0.5), Math.min(w * 0.3, 520))), tall = Math.round(wide * 0.6);
     Object.assign(box.style, { width: `${wide}px`, height: `${tall}px` });
@@ -158,7 +168,8 @@ export class View {
       u.lens.value.set(tan * front.aspect, tan, wide, high);
     }
     film?.show((tan * front.aspect) / wide, tan / high);
-    renderer.setRenderTarget(shot), renderer.clear(), renderer.render(film?.scene ?? this.city.scene, film ? flat : front), renderer.setRenderTarget(null);
+    renderer.setRenderTarget(shot), renderer.clear(), renderer.render(film?.scene ?? this.city.scene, film ? flat : front);
+    renderer.setRenderTarget(field), renderer.render(blur, flat), renderer.setRenderTarget(null);
     renderer.setScissorTest(false), renderer.setViewport(0, 0, w, h), renderer.clear(), renderer.render(glass, flat);
     this.car.position.copy(s.position), this.car.quaternion.copy(s.turned), this.beside(s, snap), this.gas.update(time, side.position);
     const r = box.getBoundingClientRect(), y = h - r.bottom;
