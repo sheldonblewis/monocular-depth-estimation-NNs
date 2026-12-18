@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 // The car's front camera: what the network sees, and the simulator's exact depth for checking it.
-const SERVED = ["localhost", "127.0.0.1"].includes(location.hostname) && !location.search.includes("browser");      // scripts/serve.py is faster
+export const SERVED = ["localhost", "127.0.0.1"].includes(location.hostname) && !location.search.includes("browser");      // scripts/serve.py is faster
 // The network in the browser shares the graphics card with the drawing, so it gets a smaller picture.
 export const EYE = { ...(SERVED ? { width: 512, height: 288 } : { width: 384, height: 224 }), focal: 0.58 };     // focal length as a share of the width, as in the training data
 
